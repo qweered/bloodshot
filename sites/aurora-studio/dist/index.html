@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aurora — Bloodshot Studio</title>
+    <meta
+      name="description"
+      content="Compare two editions of Aurora in an interactive 3D viewer with synchronized cameras."
+    />
+    <meta name="theme-color" content="#eff1fc" />
+    <meta name="robots" content="noindex" />
+    <meta property="og:title" content="Aurora — Bloodshot Studio" />
+    <meta
+      property="og:description"
+      content="Orbit two 3D character models and explore their Bloodshot portraits."
+    />
+    <meta property="og:image" content="portrait.png" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%23464fc3' d='M50 0L62 36L100 36L69 59L81 96L50 74L19 96L31 59L0 36L38 36Z'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="studio.css" />
+    <script defer src="model.js"></script>
+    <script defer src="renderer.js"></script>
+    <script src="studio.js" defer></script>
+  </head>
+  <body>
+    <main id="viewer">
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M20 0l4.7 13.6 14.5.2-11.6 8.8 4.3 14L20 28.1 8.1 36.6l4.3-14L.8 13.8l14.5-.2Z"
+            />
+            <path fill="#f1f3fc" d="M20 9l2.8 8 8.4.1-6.7 5.1 2.4 8.1-6.9-5-6.9 5 2.4-8.1-6.7-5.1 8.4-.1Z" />
+          </svg>
+          <h1>Aurora</h1>
+          <span>STUDIO</span>
+        </div>
+        <div class="tabs" role="group" aria-label="Model selection">
+          <button data-view="original">Original</button>
+          <button data-view="both" aria-pressed="true">
+            <svg viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="16" rx="3" />
+              <path d="M12 4v16" /></svg
+            >Compare
+          </button>
+          <button data-view="skating">On Ice</button>
+        </div>
+        <div class="actions">
+          <button id="share" aria-label="Copy link to this view" title="Copy link to this view">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M10 14a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 10a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"
+              /></svg
+            ><span aria-live="polite">Copy link</span>
+          </button>
+          <button id="expand" title="Full screen (F)" aria-label="Full screen" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" /></svg>
+          </button>
+        </div>
+      </header>
+      <section
+        class="stage"
+        aria-label="Drag horizontally to rotate and vertically to tilt the models"
+        data-view="both"
+        data-mode="rotate"
+        tabindex="0"
+      >
+        <figure id="original">
+          <canvas role="img" aria-label="Interactive 3D character"></canvas>
+          <figcaption>Original</figcaption>
+        </figure>
+        <figure id="skating">
+          <canvas role="img" aria-label="Interactive 3D character"></canvas>
+          <figcaption>On Ice</figcaption>
+        </figure>
+        <span id="loading" role="status">Loading 3D models…</span>
+      </section>
+      <div class="inspector">
+        <div class="modes" role="group" aria-label="Drag behavior">
+          <button id="rotate" title="Drag to rotate (R)" aria-pressed="true">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M5 8C.7 10.1 1 14 6 15.6c6 2 17 .3 16-4-.4-2.2-4.1-3.8-9-3.9m1.5-2.8-3.3 2.8 3.3 2.7"
+              /></svg
+            >Rotate
+          </button>
+          <button id="pan" title="Drag to pan (P)" aria-pressed="false">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M6 13V6a1.6 1.6 0 1 1 3.2 0v5-7.2a1.6 1.6 0 1 1 3.2 0V11 5a1.6 1.6 0 1 1 3.2 0v6-3a1.6 1.6 0 1 1 3.2 0v7c0 8-8.6 8.5-12.1 4L3 14.2c-1.6-2 1-3.4 3-1.2Z"
+              /></svg
+            >Pan
+          </button>
+        </div>
+        <div class="presets" role="group" aria-label="Focus on">
+          <button data-preset="full" aria-pressed="true">Full</button>
+          <button data-preset="face">Face</button>
+          <button data-preset="outfit">Outfit</button>
+          <button data-preset="feet">Feet</button>
+          <button id="clay" title="Toggle untextured geometry (C)" aria-pressed="false">Clay</button>
+        </div>
+        <div class="zoom" role="group" aria-label="Magnification">
+          <button id="minus" aria-label="Zoom out" title="Zoom out (−)">
+            <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+          </button>
+          <button id="ratio" title="Fit model" aria-label="Fit model">100%</button>
+          <button id="plus" aria-label="Zoom in" title="Zoom in (+)">
+            <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
+          </button>
+          <button id="reset" title="Reset view (0)" aria-label="Reset view">
+            <svg viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 1.6 6" /></svg>
+          </button>
+        </div>
+      </div>
+      <div class="transport">
+        <button id="previous" title="Previous angle" aria-label="Previous angle">
+          <svg viewBox="0 0 24 24"><path d="M6 5v14M18 5 9 12l9 7Z" /></svg>
+        </button>
+        <button id="spin" title="Play turntable" aria-label="Play turntable">
+          <svg viewBox="0 0 20 20"><path d="M5 2L18 10 5 18Z" /></svg>
+        </button>
+        <button id="next" title="Next angle" aria-label="Next angle">
+          <svg viewBox="0 0 24 24"><path d="M18 5v14M6 5l9 7-9 7Z" /></svg>
+        </button>
+        <input id="angle" aria-label="Viewing angle" type="range" min="0" max="359.9" step="0.1" value="0" />
+        <output for="angle">0°</output>
+        <button id="speed" title="Change playback speed" aria-label="Change playback speed">1×</button>
+      </div>
+      <footer>
+        <span id="hint">Drag to orbit and tilt. Scroll or pinch to zoom.</span>
+        <button id="stills">Bloodshot stills</button>
+      </footer>
+      <div role="status" id="notice" hidden></div>
+      <input id="manual" hidden readonly aria-label="Select and copy this link" />
+    </main>
+    <dialog id="gallery" aria-labelledby="galleryTitle">
+      <div class="dialogHead">
+        <strong id="galleryTitle">Bloodshot stills</strong
+        ><button id="close" aria-label="Close stills">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6" /></svg>
+        </button>
+      </div>
+      <div class="posters"></div>
+    </dialog>
+  </body>
+</html>
