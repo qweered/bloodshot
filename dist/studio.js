@@ -8,7 +8,7 @@ const slider = $('#angle')
 const gallery = $('#gallery')
 viewer.append(gallery)
 const clamp = (lo, hi, v) => Math.min(hi, Math.max(lo, v))
-const wrap = (n) => ((n % 12) + 12) % 12
+const wrap = (n) => ((n % 360) + 360) % 360
 const pressed = (el, active) => el.setAttribute('aria-pressed', String(active))
 const focusPoints = {
   full: [1, 0.5, 1],
@@ -19,7 +19,9 @@ const focusPoints = {
 let view = 'both',
   mode = 'rotate',
   preset = 'full',
-  index = 0,
+  angle = 0,
+  tilt = 0,
+  clay = false,
   zoom = 1,
   x = 0.5,
   y = 0.5
@@ -27,8 +29,9 @@ let width = 1,
   height = 1,
   playing = false,
   speed = 1,
-  timer,
-  revision = 0
+  frame = 0,
+  lastTime = 0,
+  render = null
 let noticeTimer
 function notify(message) {
   const box = $('#notice')
@@ -38,47 +41,12 @@ function notify(message) {
   noticeTimer = setTimeout(() => (box.hidden = true), 2400)
 }
 
-// Extend just the two edges of the photographed backdrop into the margins.
-// The original render remains at its correct aspect ratio, even in a wide window.
-function backdrop(panel) {
-  const img = panel.querySelector('img')
-  if (!img.naturalWidth || panel.hidden) return
-  const ctx = panel.querySelector('canvas').getContext('2d')
-  const rows = ctx.canvas.height
-  const fraction = stage.clientHeight / (height * zoom)
-  const top = clamp(0, 1, y - fraction / 2)
-  const bottom = clamp(0, 1, y + fraction / 2)
-  const destHeight = ((bottom - top) / fraction) * rows
-  const margin = (rows - destHeight) / 2
-  for (let side of [0, 1]) {
-    const sx = side ? img.naturalWidth - 16 : 0
-    ctx.drawImage(
-      img,
-      sx,
-      top * img.naturalHeight,
-      16,
-      (bottom - top) * img.naturalHeight,
-      side,
-      margin,
-      1,
-      destHeight,
-    )
-    if (margin > 0) {
-      ctx.drawImage(img, sx, 0, 16, 2, side, 0, 1, margin + 0.5)
-      ctx.drawImage(img, sx, img.naturalHeight - 2, 16, 2, side, rows - margin - 0.5, 1, margin + 1)
-    }
-  }
-}
-panels.forEach((p) => (p.querySelector('img').onload = () => backdrop(p)))
-
 // Source coordinates stay normalized across model changes and viewport sizes.
 function layout() {
   const box = panels.find((p) => !p.hidden).getBoundingClientRect()
   width = Math.min(box.width, box.height / 2)
   height = width * 2
   if (preset) alignFocus(preset)
-  stage.style.setProperty('--width', width + 'px')
-  stage.style.setProperty('--height', height + 'px')
   transform()
 }
 function transform() {
@@ -86,10 +54,7 @@ function transform() {
   x = clamp(0.5 - reach, 0.5 + reach, x)
   const edge = Math.min(0.5, stage.clientHeight / (2 * height * zoom))
   y = clamp(edge, 1 - edge, y)
-  stage.style.setProperty('--x', (0.5 - x) * width * zoom + 'px')
-  stage.style.setProperty('--y', (0.5 - y) * height * zoom + 'px')
-  stage.style.setProperty('--z', zoom)
-  panels.forEach(backdrop)
+  invalidate()
   $('#ratio').textContent = Math.round(zoom * 100) + '%'
   $('#minus').disabled = zoom <= 1
   $('#plus').disabled = zoom >= 5
@@ -101,7 +66,9 @@ function setMode(m) {
   pressed($('#rotate'), m === 'rotate')
   pressed($('#pan'), m === 'pan')
   $('#hint').textContent =
-    m === 'rotate' ? 'Drag to rotate. Scroll or pinch to zoom.' : 'Drag to pan. Use the slider to rotate.'
+    m === 'rotate'
+      ? 'Drag to orbit and tilt. Scroll or pinch to zoom.'
+      : 'Drag to pan. Select Rotate or hold Shift to orbit.'
 }
 function alignFocus(name) {
   const [preferred, center, limit] = focusPoints[name]
@@ -112,6 +79,7 @@ function alignFocus(name) {
 }
 function focusPart(name) {
   preset = name
+  tilt = 0
   alignFocus(name)
   setMode(zoom === 1 ? 'rotate' : 'pan')
   transform()
@@ -130,82 +98,68 @@ function magnify(z, anchorX = 0, anchorY = 0) {
   transform()
 }
 
-// Only replace a comparison pair once both images have loaded.
-const pool = new Map()
-function loadFrame(id, i) {
-  const path = id + '/' + wrap(i) * 30 + '.webp'
-  if (!pool.has(path)) {
-    const img = new Image()
-    const ready = new Promise((resolve, reject) => {
-      img.onload = () => resolve(img)
-      img.onerror = () => {
-        pool.delete(path)
-        reject(new Error(path))
-      }
-    })
-    pool.set(path, ready)
-    img.src = path
-  }
-  return pool.get(path)
+// Coalesce pointer events and only draw while the view is moving.
+function invalidate() {
+  if (!frame && render) frame = requestAnimationFrame(draw)
 }
-async function show(n) {
-  index = wrap(n)
-  const token = ++revision
-  const visible = panels.filter((p) => !p.hidden)
-  const degrees = index * 30
-  slider.value = index
-  slider.setAttribute('aria-valuetext', degrees + ' degrees')
-  $('output').value = degrees + '°'
-  clearTimeout(timer)
-  try {
-    const frames = await Promise.all(visible.map((p) => loadFrame(p.id, index)))
-    if (token !== revision) return
-    visible.forEach((p, i) => {
-      const img = p.querySelector('img')
-      if (img.src !== frames[i].src) img.src = frames[i].src
-      img.alt = p.querySelector('figcaption').textContent + ' at ' + degrees + ' degrees'
-      for (const step of [1, -1]) loadFrame(p.id, index + step).catch(() => {})
-    })
-    if (playing) timer = setTimeout(() => show(index + 1), 540 / speed)
-  } catch {
-    if (token === revision) {
-      play(false)
-      notify('This angle could not load. Select it again to retry.')
-    }
+function draw(time) {
+  frame = 0
+  if (playing) {
+    if (lastTime) angle = wrap(angle + Math.min(200, time - lastTime) * 0.032 * speed)
+    lastTime = time
+    invalidate()
   }
+  slider.value = angle
+  slider.setAttribute('aria-valuetext', Math.round(angle) + ' degrees')
+  $('output').value = Math.round(angle) + '°'
+  render({ angle, tilt, zoom, x, y, height, clay, moving: playing || pointers.size > 0 })
+  stage.dataset.ready = 'true'
+  $('#loading').hidden = true
 }
+function show(next, elevation = tilt) {
+  angle = wrap(next)
+  tilt = clamp(-65, 65, elevation)
+  invalidate()
+}
+function setClay(on) {
+  clay = on
+  pressed($('#clay'), on)
+  invalidate()
+}
+$('#clay').onclick = () => setClay(!clay)
 function selectView(next) {
   view = next
   stage.dataset.view = view
   panels.forEach((p) => (p.hidden = view !== 'both' && p.id !== view))
   all('button[data-view]').forEach((b) => pressed(b, b.dataset.view === view))
   layout()
-  show(index)
+  invalidate()
 }
 function play(on) {
   playing = on
-  clearTimeout(timer)
-  const label = playing ? 'Pause turntable' : 'Play turntable'
+  lastTime = 0
+  const label = playing ? 'Pause rotation' : 'Start rotation'
   $('#spin').title = label
   $('#spin').setAttribute('aria-label', label)
   $('#spin path').setAttribute('d', playing ? 'M4 3H8V17H4ZM12 3H16V17H12Z' : 'M5 2L18 10 5 18Z')
-  if (playing) show(index + 1)
+  invalidate()
 }
 function step(n) {
   play(false)
-  show(index + n)
+  show(angle + n * 10)
 }
 function setSpeed(s) {
   speed = s
   $('#speed').textContent = s + '×'
   $('#speed').setAttribute('aria-label', 'Playback speed ' + s + '×. Change speed')
-  if (playing) show(index)
+  invalidate()
 }
 function reset() {
   play(false)
   setSpeed(1)
   focusPart('full')
-  show(0)
+  setClay(false)
+  show(0, 0)
 }
 all('button[data-view]').forEach((b) => (b.onclick = () => selectView(b.dataset.view)))
 all('[data-preset]').forEach((b) => (b.onclick = () => focusPart(b.dataset.preset)))
@@ -259,7 +213,7 @@ function rebase() {
         return !p.hidden && r.left <= point.px && point.px <= r.right
       })
       ?.getBoundingClientRect() ?? stage.getBoundingClientRect()
-  drag = { ...point, index, zoom, x, y, rect, anchor: relative(point.px, point.py, rect) }
+  drag = { ...point, angle, tilt, zoom, x, y, rect, anchor: relative(point.px, point.py, rect) }
 }
 stage.onpointerdown = (e) => {
   if (e.button !== 0 || pointers.size >= 2) return
@@ -279,8 +233,8 @@ stage.onpointermove = (e) => {
     y = drag.y + drag.anchor[1] / drag.zoom - now[1] / zoom
     setMode(zoom === 1 ? 'rotate' : 'pan')
   } else if (mode === 'rotate' || e.shiftKey) {
-    const n = wrap(drag.index + Math.round((g.px - drag.px) / clamp(18, 44, width * 0.12)))
-    if (n !== index) show(n)
+    const sensitivity = 180 / (clamp(210, 480, width) * Math.sqrt(zoom))
+    show(drag.angle + (g.px - drag.px) * sensitivity, drag.tilt + (g.py - drag.py) * sensitivity * 0.67)
     return
   } else {
     x = drag.x - (g.px - drag.px) / (zoom * width)
@@ -293,7 +247,10 @@ stage.onpointerup =
   stage.onpointercancel =
   stage.onlostpointercapture =
     (e) => {
-      if (pointers.delete(e.pointerId)) rebase()
+      if (pointers.delete(e.pointerId)) {
+        rebase()
+        invalidate()
+      }
     }
 function anchorAt(e) {
   const rect = panels
@@ -334,6 +291,7 @@ async function expand() {
 }
 document.addEventListener('fullscreenchange', syncScreen)
 $('#expand').onclick = expand
+const stillPath = (path) => globalThis.embeddedStills?.[path] ?? path
 $('#stills').onclick = () => {
   play(false)
   const posters = $('.posters')
@@ -343,16 +301,15 @@ $('#stills').onclick = () => {
     const dir = p.id === 'original' ? '' : 'skating/'
     const label = p.querySelector('figcaption').textContent
     const pic = new Image()
-    pic.src = dir + 'portrait.png'
+    pic.src = stillPath(dir + 'portrait.png')
     pic.alt = label + ' portrait'
     group.append(pic)
     for (const [path, name] of [
       ['portrait.png', 'portrait'],
       ['front.png', 'full figure'],
-      [p.id + '/' + index * 30 + '.webp', index * 30 + '° still'],
     ]) {
       const a = document.createElement('a')
-      a.href = path.includes('/') ? path : dir + path
+      a.href = stillPath(dir + path)
       a.target = '_blank'
       a.rel = 'noopener'
       a.textContent = label + ' · ' + name
@@ -384,6 +341,17 @@ document.onkeydown = (e) => {
     return
   }
   switch (e.key.toLowerCase()) {
+    case 'arrowup':
+      play(false)
+      show(angle, tilt - 5)
+      break
+    case 'arrowdown':
+      play(false)
+      show(angle, tilt + 5)
+      break
+    case 'c':
+      setClay(!clay)
+      break
     case 'arrowright':
       step(1)
       break
@@ -425,11 +393,15 @@ document.onkeydown = (e) => {
 
 // A link captures the current model, angle, zoom and pan without starting autoplay.
 function viewLink() {
-  const url = new URL(location.href)
+  const url = new URL(
+    location.protocol === 'file:' ? 'https://aurora-bloodshot-studio.grubian2.chatgpt.site/' : location.href,
+  )
   url.search = ''
   url.hash = new URLSearchParams({
     view,
-    angle: index * 30,
+    angle: angle.toFixed(2),
+    tilt: tilt.toFixed(2),
+    finish: clay ? 'clay' : 'color',
     z: zoom.toFixed(3),
     x: x.toFixed(4),
     y: y.toFixed(4),
@@ -455,7 +427,8 @@ function restore(hash = location.hash) {
   const num = (key, fallback) =>
     state.has(key) && Number.isFinite(+state.get(key)) ? +state.get(key) : fallback
   play(false)
-  index = wrap(Math.round(num('angle', 0) / 30))
+  show(num('angle', 0), num('tilt', 0))
+  setClay(state.get('finish') === 'clay')
   zoom = clamp(1, 5, num('z', 1))
   x = num('x', 0.5)
   y = num('y', 0.5)
@@ -465,3 +438,13 @@ function restore(hash = location.hash) {
 }
 window.onhashchange = () => restore()
 restore()
+
+AuroraRenderer(panels, invalidate)
+  .then((drawScene) => {
+    render = drawScene
+    layout()
+  })
+  .catch((error) => {
+    console.error(error)
+    $('#loading').textContent = '3D model unavailable. Reload the page or open the Bloodshot stills.'
+  })
