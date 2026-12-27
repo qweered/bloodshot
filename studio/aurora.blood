@@ -1,0 +1,73 @@
+/// Turntable for the dressed android. One degree per frame.
+namespace bloodshot.aurora
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+
+priv struct Studio {
+    parts: Vec<bloodshot.GlbInstance3D>
+    sweep: bloodshot.MeshId
+    card: bloodshot.MeshId
+}
+
+impl bloodshot.Painter for Studio {
+    fn draw(rig: Studio, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+        view.stack("Aurora", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v => () }
+        let angle = (sample.frame % 360u64).to_f32() * 0.017453293
+        let pose = bloodshot.Transform3D.at(v(0.0,0.0,0.0)).yaw(angle)
+        let close = sample.frame >= 360u64
+        let target = v(0.0, if close { 1.505 } else { 0.905 }, 0.0)
+        let eye = target.add(v(0.0,0.045,7.0))
+        let cam = bloodshot.Camera3D {
+            eye, target, focus_distance: 7.0, fov_y_deg: if close { 5.45 } else { 15.95 }
+        }
+        stage.scene3d.begin(cam, bloodshot.Trace3D {
+            sample_key: .Some(72u64), spp: 28u32, bounces: 3u32
+            denoise_passes: 2u32, coverage_filter: 0.52
+            exposure: 1.34, environment: v(0.33,0.34,0.40)
+            zenith: v(0.21,0.22,0.28)
+        })
+        stage.scene3d.instance(rig.sweep, bloodshot.Transform3D.at(v(0.0,-0.001,0.0)),
+            bloodshot.Material3D { albedo: v(0.49,0.5,0.78), roughness: 0.85 })
+        for i in 0..rig.parts.len() {
+            let item = rig.parts[i]
+            stage.scene3d.instance(item.part.mesh, pose.compose(item.world), item.part.material)
+        }
+        let up = v(0.0,1.0,0.0)
+        let center = v(0.0,1.05,0.0)
+        stage.scene3d.area_light(rig.card, v(-2.2,3.2,3.2), center, up, 2.8,3.1,v(115.0,110.0,107.0))
+        stage.scene3d.area_light(rig.card, v(2.5,1.65,2.1), center, up, 2.0,2.8,v(50.0,52.0,62.0))
+        stage.scene3d.area_light(rig.card, v(1.6,2.6,-1.7), center, up, 0.6,2.2,v(58.0,67.0,95.0))
+        stage.set_cinema_grade(bloodshot.gpu.CinemaGrade.studio_neutral())
+    }
+}
+
+priv fn film() -> bloodshot.Scene<Studio> needs { std.sys.Fs } fails { bloodshot.Error } {
+    let bytes = try { std.sys.Fs.read("renders/aurora-studio.glb")? } catch {
+        std.sys.IoError { .. } => fail bloodshot.err(bloodshot.ErrorKind.Io,"Cannot open renders/aurora-studio.glb")
+    }
+    let g = bloodshot.Geometry3D {}
+    let parts = g.glb_scene(bytes.view_of())?
+    let rig = Studio {
+        parts: move parts
+        sweep: g.add(bloodshot.Mesh3D.cyclorama(16.0,9.0,-3.0,1.7,8.0))
+        card: g.add(bloodshot.Mesh3D.panel())
+    }
+    let seq = bloodshot.Seq.new()
+    seq.seek(bloodshot.ms(12000))
+    bloodshot.Scene<Studio> {
+        title: "Aurora", duration_ns: bloodshot.ms(12000), rig: move rig, geometry: move g
+        spec: bloodshot.CanvasSpec {
+            width_px: bloodshot.EvenPx(800u32), height_px: bloodshot.EvenPx(1600u32)
+            scale: .OneX, ..bloodshot.CanvasSpec.hd1080p60()
+        }
+        tl: seq.compile_timeline()?, audio: []
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        try { bloodshot.run_cli(film()?) } catch {
+            e => { std.sys.Stdio.eprintln("Aurora: ${e.detail}"); 1u8 }
+        }
+    }
+}

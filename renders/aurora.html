@@ -1,0 +1,153 @@
+<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>Aurora • 3D study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px system-ui;color:var(--foreground,#334)}main{position:relative;overflow:hidden;border-radius:16px;background:radial-gradient(ellipse at 48% 40%,#fafbff,#e2e8fa 61%,#c9ceee);color:#35446b}canvas{width:100%;height:620px;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}header,aside{position:absolute;pointer-events:none;left:20px;top:20px}b{font-size:19px;letter-spacing:4px}small{display:block;font:11px monospace;letter-spacing:1.5px;margin-top:6px}aside{left:auto;right:18px;font:13px monospace}nav{display:flex;justify-content:center;gap:5px;padding:12px 0;flex-wrap:wrap}button{background:var(--secondary,#edf0f9);color:inherit;border:0;border-radius:20px;padding:9px 14px;cursor:pointer}button:hover,button[aria-pressed=true]{background:#4959a0;color:white}footer{text-align:center;font-size:12px;opacity:.8;padding-bottom:8px}@media(max-width:500px){header{display:none}aside{top:8px;right:8px}}
+</style>
+<main><header><b>AURORA</b><small>01 / CYBERNETIC</small></header><aside></aside><canvas></canvas></main>
+<nav><button data-a="0">Front</button><button data-a="45">¾</button><button data-a="90">Side</button><button data-a="180">Back</button><button id="zoom">Detail +</button></nav><footer>Drag to rotate · Scroll to zoom · Double-click to reset</footer>
+<script>
+const V=[],F=[],C=[],T=Math.PI*2,cos=Math.cos,sin=Math.sin
+const ice=0xe6faff, pearl=0xc4d2ff,blue=0x5084df, navy=0x293670, hair=0x909ff8,cyan=0x60edff, rose=0xffadda,white=0xfffaff,skin=0xffdbcd,metal=0x8795c6
+function loft(col,rows,n=28){
+ let k=V.length
+ for(let [y,x,z,w,d] of rows){
+ for(let j=0;j<n;j++){
+ let a=T*j/n
+ V.push([x+w*sin(a),y,z+(d??w)*cos(a)]);C.push(col)
+ }}
+ for(let i=0;i<rows.length-1;i++)for(let j=0;j<n;j++){
+ let a=k+i*n+j,b=k+i*n+(j+1)%n;F.push([a,b,a+n],[b,b+n,a+n])
+ }
+ for(let j=1;j<n-1;j++){let l=k+(rows.length-1)*n;F.push([k,k+j+1,k+j],[l,l+j,l+j+1])}
+}
+function orb(c,x,y,z,w,h,d=w,n=24){loft(c,Array.from({length:17},(_,i)=>{let a=T*(i+.001)/32.004;return [y-h*cos(a),x,z,w*sin(a),d*sin(a)]}),n)}
+function band(c,x,y,z,w,h,d=w){loft(c,[[y-h,x,z,w*.94,d*.94],[y-h*.73,x,z,w,d],[y+h*.73,x,z,w,d],[y+h,x,z,w*.94,d*.94]])}
+function star(y,z,r,col){
+ let k=V.length;V.push([0,y,z+4]);C.push(col)
+ for(let i=0;i<10;i++){let a=i*T/10,l=i%2?r*.46:r;V.push([l*sin(a),y-l*cos(a),z]);C.push(col);F.push([k,k+1+i,k+1+(i+1)%10])}
+}
+// Porcelain face, neck and flared jacket
+orb(skin,0,96,5,50,56,46)
+orb(hair,0,81,-11,60,61,55)
+orb(navy,0,94,-31,62,54,43)
+band(navy,0,157,0,22,22)
+band(blue,0,162,0,27,13)
+band(ice,0,153,0,28,3)
+orb(cyan,0,163,27,5,5)
+function body(c,rows){loft(c,rows.map(([y,w,d,z=0])=>[y,0,z,w,d]),48)}
+body(pearl,[[170,27,24],[197,57,38],[230,60,42],[270,40,30],[302,47,37],[345,65,41],[369,57,39],[385,22,23]])
+body(blue,[[169,27,24],[178,55,31],[193,72,37],[223,64,50,4],[238,58,47,4],[243,57,45,4]])
+body(ice,[[234,61,49,4],[239,60,49,4],[244,57,46,4]])
+orb(blue,0,210,41,26,26,15)
+orb(hair,0,83,-59,45,43,33)
+orb(blue,0,92,-86,23,23,8)
+orb(ice,0,92,-92,16,16,5)
+orb(cyan,0,92,-96,11,11,4)
+star(210,55,26,white);star(210,57,20,navy);star(210,59,15,cyan)
+body(navy,[[301,48,38],[317,54,40]])
+body(ice,[[304,51,40],[310,53,41]])
+orb(blue,0,310,41,12,10,5);orb(cyan,0,310,46,7,6,3)
+body(0x758ced,[[316,54,41],[350,75,53],[397,98,68],[409,105,73]])
+body(pearl,[[390,97,68],[399,102,71]])
+body(cyan,[[405,105,73],[410,106,74]])
+for(let s of [-1,1]){
+ const L=(c,rows,n)=>loft(c,rows.map(([y,x,z,w,d])=>[y,s*x,z,w,d]),n)
+ // Articulated boots and leg armor
+ L(s<0?0xe2dfff:0xadc2ff,[[372,35,0,29],[420,37,0,35,38],[470,38,1,32],[528,39,4,22],[554,40,4,21],[591,42,-5,25],[625,43,-5,23],[680,45,0,15],[730,46,2,16]])
+ for(let [y,r,c] of [[420,36,blue],[426,36,ice],[447,35,pearl],[451,35,navy]])band(c,s*37,y,0,r,3,r+3)
+ orb(ice,s*37,425,40,6,6,3)
+ L(white,[[632,43,-4,24],[644,43,-4,24],[681,45,0,17],[727,46,2,21]])
+ L(blue,[[625,43,17,1,2],[653,43,13,13,5],[682,45,16,6,4],[714,46,20,11,4]])
+ band(cyan,s*46,704,0,21,4)
+ band(navy,s*46,727,0,24,16)
+ orb(blue,s*46,753,10,31,42,38)
+ orb(pearl,s*47,770,27,34,22,54)
+ band(navy,s*47,790,26,35,7,57)
+ band(cyan,s*47,786,26,36,2,58)
+ for(let j of [-1,1]){orb(ice,s*46+j*14,749,41,15,15,14);orb(rose,s*46+j*14,748,53,8,8,5)}
+ orb(metal,s*72,735,0,9,20,20);orb(cyan,s*79,735,0,4,12,12)
+ // Oversized sleeves and gloves
+ orb(white,s*63,204,0,24,29,30)
+ L(blue,[[196,64,0,20],[227,74,0,27],[272,89,0,25],[307,105,2,31],[332,113,3,32],[353,115,3,23],[371,117,6,17]])
+ L(0x8dbaff,[[210,77,18,3],[270,98,22,6,4],[309,116,29,8,5],[350,124,23,3]])
+ for(let [y,c,w] of [[357,navy,23],[364,pearl,23],[370,cyan,21],[376,navy,18]])band(c,s*117,y,5,w,4)
+ orb(metal,s*119,398,7,14,24,12);orb(white,s*119,395,15,12,17,7)
+ for(let i=0;i<4;i++){let x=111+i*6;L(ice,[[408,x,9,3],[421,x+2,11,3],[433-Math.abs(i-1)*3,x,14,1.8]],10);orb(navy,s*(x+2),420,11,3.3,3,3,10)}
+ orb(pearl,s*106,399,13,5,14,6)
+ // Ears, headset and eyes
+ L(navy,[[0,55,-6,2],[9,54,-7,8],[42,44,-9,24],[62,42,-12,22]])
+ L(ice,[[3,55,0,1],[42,44,4,22,8],[58,42,3,21,8]])
+ L(cyan,[[11,54,5,1],[43,45,11,16,5],[52,43,10,14,6]])
+ L(rose,[[18,53,9,1],[44,46,16,11,3],[51,44,15,9,3]])
+ orb(navy,s*55,95,0,16,35,30)
+ orb(pearl,s*63,94,0,13,30,26)
+ orb(blue,s*72,94,0,7,23,20)
+ orb(cyan,s*78,94,0,3,16,14)
+ orb(white,s*80,94,0,2,9,8)
+ orb(navy,s*19,102,47,12,10,4)
+ orb(white,s*19,104,48,11,9,4)
+ orb(blue,s*18,103,51,7.6,9,3)
+ orb(navy,s*18,101,53,5,6,2)
+ orb(ice,s*18-2,99,55,2.4,2.4,1)
+ orb(rose,s*30,116,40,6,2,2)
+ // Layered hair
+ for(let i=0;i<10;i++){
+ let t=i/9,x=15+106*t,h=580-87*t+35*sin(i*3)
+ L([0x7785dc,0xaab5ff,0x829af5,0xb6b8ff][i%4],[[65,28,-35,12],[130,42+t*14,-42,21],[195,18+t*62,-66,23],[280,12+t*96,-80,24],[370,13+t*116,-87+15*sin(i),21],[h-50,x+17,-70+28*cos(i),15],[h,x,-52+27*cos(i),2]],16)
+ }
+ L(hair,[[48,34,14,12],[85,44,25,11],[125,45,23,9],[175,48,31,6],[216,37,45,1]])
+ L(ice,[[65,41,33,1],[113,45,33,2],[180,46,37,1]])
+}
+orb(0xb56483,0,128,43,4.7,1.6,2)
+for(let i=-3;i<=3;i++){
+ let x=i*13
+ loft([hair,0xb8caff,0x9eafff][(i+3)%3],[[27,x*.45,-1,7],[40,x*.72,25,14,13],[60,x,41-i*i,15,13],[78,x+5,48-i*i*1.6,13,10],[94-2*Math.abs(i),x+14,52-i*i*1.9,1,2]])
+}
+</script>
+<script>
+const N=V.map(()=>[0,0,0])
+for(let f of F){
+ let [a,b,c]=f.map(i=>V[i]),[x,y,z]=b.map((v,i)=>v-a[i]),[u,v,w]=c.map((v,i)=>v-a[i])
+ for(let i of f){let n=N[i];n[0]+=y*w-z*v;n[1]+=z*u-x*w;n[2]+=x*v-y*u}
+}
+for(let n of N){let l=Math.hypot(...n)||1;for(let i=0;i<3;i++)n[i]/=l}
+</script>
+<script>
+let canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),angle=25,scale=1,drag,req
+function draw(){
+ req=0
+ let r=drag?0.86:1.75,W=canvas.width=Math.round(canvas.clientWidth*r),H=canvas.height=Math.round(620*r)
+ let k=H/865*scale,mid=400/scale,a=angle*T/360,s=sin(a),c=cos(a)
+ let im=ctx.createImageData(W,H),pix=im.data,D=new Float32Array(W*H).fill(-1000)
+ const P=V.map(([x,y,z],i)=>{
+ let [u,v,w]=N[i],nx=c*u+s*w,nz=w*c-u*s,l=Math.max(0,-nx*.5-v*.64+nz*.58),rim=Math.pow(1-Math.abs(nz),3),spec=Math.pow(Math.max(0,-nx*.32-v*.44+nz*.84),34),light=.69+.37*l,glow=spec*78+rim*70
+ return [W/2+(x*c+z*s)*k,H/2+(y-mid)*k,z*c-x*s,(C[i]>>16)*light+glow,(C[i]>>8&255)*light+glow+rim*23,(C[i]&255)*(.74+.34*l)+glow+15]
+ })
+ for(let f of F){
+ let A=P[f[0]],B=P[f[1]],E=P[f[2]],x=A[0],y=A[1],b=B[0]-x,d=B[1]-y,e=E[0]-x,g=E[1]-y,q=b*g-d*e
+ if(q<=0)continue
+ let x0=Math.max(0,Math.ceil(Math.min(x,B[0],E[0]))),x1=Math.min(W-1,Math.max(x,B[0],E[0])),y1=Math.min(H-1,Math.max(y,B[1],E[1]))
+ for(let j=Math.max(0,Math.ceil(Math.min(y,B[1],E[1])));j<=y1;j++)for(let i=x0;i<=x1;i++){
+ let h=((i-x)*g-(j-y)*e)/q,t=((j-y)*b-(i-x)*d)/q,m=1-h-t
+ if(h<0||t<0||m<0)continue
+ let p=j*W+i,z=m*A[2]+h*B[2]+t*E[2]
+ if(z<D[p])continue
+ D[p]=z;for(let o=0;o<3;o++)pix[p*4+o]=m*A[o+3]+h*B[o+3]+t*E[o+3]
+ pix[p*4+3]=255
+ }}
+ ctx.putImageData(im,0,0)
+ ctx.globalCompositeOperation="destination-over";ctx.translate(W/2,H/2+(795-mid)*k);ctx.scale(k,k*.15)
+ let grad=ctx.createRadialGradient(0,0,0,0,0,162);grad.addColorStop(0,'#44468266');grad.addColorStop(1,'#51559600');ctx.fillStyle=grad;ctx.fillRect(-165,-165,330,330)
+ document.querySelector('aside').textContent=Math.round((angle%360+360)%360)+'°'
+ document.querySelectorAll('[data-a]').forEach(el=>el.setAttribute('aria-pressed',(angle-el.dataset.a)%360===0))
+ document.querySelector('#zoom').textContent=scale>1?'Full body':'Detail +'
+}
+function redraw(){if(!req)req=requestAnimationFrame(draw)}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,angle]}
+canvas.onpointermove=e=>{if(drag){angle=drag[1]+(e.clientX-drag[0])*.65;redraw()}}
+canvas.onlostpointercapture=()=>{drag=null;redraw()}
+canvas.onwheel=e=>{e.preventDefault();scale=Math.min(3,Math.max(1,scale-e.deltaY*.002));redraw()}
+canvas.ondblclick=()=>{angle=25;scale=1;redraw()}
+document.querySelectorAll('[data-a]').forEach(el=>el.onclick=()=>{angle=+el.dataset.a;redraw()})
+document.querySelector('#zoom').onclick=()=>{scale=scale>1?1:2.6;redraw()}
+window.onresize=redraw;draw()
+</script>
